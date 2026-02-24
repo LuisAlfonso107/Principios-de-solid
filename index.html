@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Figuras • SOLID (versión correcta)</title>
+  <link rel="stylesheet" href="src/styles/main.css" />
+</head>
+<body>
+
+  <h1>Demostración SOLID – Versión Correcta</h1>
+
+  <p>
+    <strong>Versión buena:</strong> cada clase tiene una responsabilidad clara,
+    se puede extender sin modificar código existente, etc.
+  </p>
+
+  <div style="margin: 1.5rem 0;">
+    <button data-tipo="circulo" data-param1="60">Círculo (r=60)</button>
+    <button data-tipo="rectangulo" data-param1="140" data-param2="80">Rectángulo (140×80)</button>
+    <button data-tipo="triangulo" data-param1="120" data-param2="90">Triángulo (base 120, alt 90)</button>
+  </div>
+
+  <div id="contenedor"></div>
+
+  <!-- Para la versión mala existe demo-bad.html -->
+
+  <script type="module" src="src/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRAGÓN INFERNAL - Calabozos & Dragones</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: black;
+            font-family: 'Cinzel', 'Times New Roman', serif;
+        }
+        canvas {
+            display: block;
+            filter: drop-shadow(0 0 30px #ff3300) drop-shadow(0 0 60px #660000);
+        }
+        .mensaje {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: #aa0000;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.5;
+            z-index: 100;
+            text-shadow: 0 0 10px red;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+</head>
+<body>
+    <div class="mensaje">🐉 EL DRAGÓN DEL ABISMO TE OBSERVA 🐉</div>
+
+    <script>
+        // ============================================
+        // DRAGÓN INFERNAL - VERSIÓN CALABOZOS & DRAGONES
+        // ============================================
+        
+        const N = 65; // MÁS SEGMENTOS = DRAGÓN MÁS GRANDE E IMPONENTE
+        let elems = [];
+        let alas = []; // Para controlar las alas por separado
+        let pointer = { x: 0, y: 0 };
+        let frm = 0;
+        
+        // Parámetros del dragón
+        const ESCALA = 1.5; // Factor de escala general
+        
+        // Efectos visuales
+        let temblor = 0; // Para efecto de tierra temblando
+        
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            
+            // Inicializar puntero
+            pointer.x = width / 2;
+            pointer.y = height / 2;
+            
+            // ========================================
+            // CREAR ESTRUCTURA DEL DRAGÓN
+            // ========================================
+            
+            // Segmentos principales (cuerpo)
+            for (let i = 0; i < N; i++) {
+                // Tamaño: cabeza grande, cuerpo que se afina hacia la cola
+                let tamaño;
+                if (i === 0) tamaño = 70; // Cabeza ENORME
+                else if (i < 8) tamaño = 60; // Cuello grueso
+                else if (i < 20) tamaño = 55; // Torso
+                else if (i < 35) tamaño = 48; // Cuerpo medio
+                else tamaño = map(i, 35, N-1, 45, 25); // Cola afinándose
+                
+                elems[i] = { 
+                    x: width / 2, 
+                    y: height / 2,
+                    tamaño: tamaño * ESCALA,
+                    angulo: 0,
+                    brillo: 0,
+                    tipo: 'cuerpo'
+                };
+            }
+            
+            // Configurar TIPOS ESPECIALES (estructura de dragón)
+            elems[0].tipo = 'cabeza';
+            elems[1].tipo = 'cuello';
+            elems[2].tipo = 'cuello';
+            elems[3].tipo = 'cuello';
+            
+            // Zona de alas (hombros del dragón)
+            elems[8].tipo = 'hombro';
+            elems[9].tipo = 'hombro';
+            elems[10].tipo = 'hombro';
+            
+            // Espinas dorsales (a lo largo de todo el cuerpo)
+            for (let i = 4; i < N-10; i += 3) {
+                if (i % 3 === 1) elems[i].tipo = 'espina';
+            }
+            
+            // Punta de la cola
+            elems[N-1].tipo = 'cola';
+            elems[N-2].tipo = 'cola';
+            
+            // ========================================
+            // CREAR ALAS (independientes, GRANDES)
+            // ========================================
+            // Las alas seguirán a los hombros del dragón
+            
+            // Ala izquierda (4 segmentos para que sea GRANDE)
+            alas.push({
+                x: 0, y: 0,
+                segmentos: [
+                    { x: 0, y: 0, angulo: 0 }, // Base
+                    { x: 0, y: 0, angulo: 0 }, // Medio
+                    { x: 0, y: 0, angulo: 0 }, // Antepunta
+                    { x: 0, y: 0, angulo: 0 }  // Punta (garra)
+                ],
+                lado: -1, // Izquierdo
+                abrir: 0
+            });
+            
+            // Ala derecha
+            alas.push({
+                x: 0, y: 0,
+                segmentos: [
+                    { x: 0, y: 0, angulo: 0 },
+                    { x: 0, y: 0, angulo: 0 },
+                    { x: 0, y: 0, angulo: 0 },
+                    { x: 0, y: 0, angulo: 0 }
+                ],
+                lado: 1, // Derecho
+                abrir: 0
+            });
+        }
+
+        function draw() {
+            // Fondo NEGRO PROFUNDO con estrellas rojizas (ambiente infernal)
+            background(0);
+            
+            // Efecto de temblor (cuando el dragón se mueve rápido)
+            temblor = lerp(temblor, 0, 0.1);
+            
+            // 1. SEGUIR AL MOUSE SIEMPRE
+            // Movimiento directo del puntero, incluso en bordes
+            pointer.x = constrain(mouseX, 0, width);
+            pointer.y = constrain(mouseY, 0, height);
+            
+            // 2. FÍSICA DEL CUERPO (SERPIENTE IMPONENTE)
+            
+            // La cabeza sigue al mouse con respuesta inmediata
+            elems[0].x = lerp(elems[0].x, pointer.x, 0.2);
+            elems[0].y = lerp(elems[0].y, pointer.y, 0.2);
+            
+            // Pequeño temblor cuando se mueve rápido
+            let velocidad = dist(elems[0].x, elems[0].y, pointer.x, pointer.y);
+            if (velocidad > 10) temblor = min(temblor + 0.5, 5);
+            
+            // Cadena de segmentos (cuerpo)
+            for (let i = 1; i < N; i++) {
+                let prev = elems[i-1];
+                let curr = elems[i];
+                
+                // Distancia entre segmentos (varía según la parte del cuerpo)
+                let distBase;
+                if (i < 5) distBase = 35; // Cuello más apretado
+                else if (i < 20) distBase = 40; // Torso
+                else distBase = 38; // Cola
+                
+                // Vector al segmento anterior
+                let dx = prev.x - curr.x;
+                let dy = prev.y - curr.y;
+                let distActual = sqrt(dx*dx + dy*dy);
+                
+                if (distActual > 0.1) {
+                    let nx = dx / distActual;
+                    let ny = dy / distActual;
+                    
+                    // Mover para mantener distancia (con un poco de elasticidad)
+                    if (abs(distActual - distBase) > 2) {
+                        curr.x = prev.x - nx * distBase;
+                        curr.y = prev.y - ny * distBase;
+                    }
+                }
+                
+                // Movimiento orgánico (ondulación natural)
+                curr.x += sin(frm * 0.03 + i * 0.5) * 1.2;
+                curr.y += cos(frm * 0.02 + i * 0.7) * 1.2;
+                
+                // Guardar ángulo para espinas
+                if (i > 0) {
+                    curr.angulo = atan2(curr.y - prev.y, curr.x - prev.x);
+                }
+            }
+            
+            // 3. ACTUALIZAR ALAS (GRANDES Y DRAMÁTICAS)
+            let hombroIzq = elems[8]; // Punto de anclaje ala izquierda
+            let hombroDer = elems[9]; // Punto de anclaje ala derecha
+            
+            // Alas más grandes: apertura + batido dinámico según velocidad
+            let aperturaAlas = map(sin(frm * 0.025), -1, 1, 0.65, 1.6);
+            aperturaAlas += map(velocidad, 0, 120, 0, 0.3, true);
+            let batido = sin(frm * 0.08) * 0.35;
+            
+            // Actualizar alas (izquierda y derecha)
+            for (let w = 0; w < alas.length; w++) {
+                let ala = alas[w];
+                let hombro = w === 0 ? hombroIzq : hombroDer;
+                ala.x = hombro.x;
+                ala.y = hombro.y;
+                ala.abrir = aperturaAlas;
+                
+                // Dirección principal del ala, separada a cada lado del cuerpo
+                let anguloCuerpo = hombro.angulo || 0;
+                let anguloBase = anguloCuerpo + HALF_PI * ala.lado;
+                
+                // Huesos del ala (4 segmentos)
+                let anguloS1 = anguloBase + batido * ala.lado;
+                let anguloS2 = anguloS1 + (0.22 + sin(frm * 0.05) * 0.08) * ala.lado;
+                let anguloS3 = anguloS2 + 0.18 * ala.lado;
+                let anguloS4 = anguloS3 + 0.13 * ala.lado;
+                
+                let l1 = 44 * aperturaAlas;
+                let l2 = 58 * aperturaAlas;
+                let l3 = 70 * aperturaAlas;
+                let l4 = 74 * aperturaAlas;
+                
+                ala.segmentos[0].x = ala.x + cos(anguloS1) * l1;
+                ala.segmentos[0].y = ala.y + sin(anguloS1) * l1;
+                ala.segmentos[0].angulo = anguloS1;
+                
+                ala.segmentos[1].x = ala.segmentos[0].x + cos(anguloS2) * l2;
+                ala.segmentos[1].y = ala.segmentos[0].y + sin(anguloS2) * l2;
+                ala.segmentos[1].angulo = anguloS2;
+                
+                ala.segmentos[2].x = ala.segmentos[1].x + cos(anguloS3) * l3;
+                ala.segmentos[2].y = ala.segmentos[1].y + sin(anguloS3) * l3;
+                ala.segmentos[2].angulo = anguloS3;
+                
+                ala.segmentos[3].x = ala.segmentos[2].x + cos(anguloS4) * l4;
+                ala.segmentos[3].y = ala.segmentos[2].y + sin(anguloS4) * l4;
+                ala.segmentos[3].angulo = anguloS4;
+            }
+            
+            // ========================================
+            // DIBUJADO - ESTILO D&D TERRORÍFICO
+            // ========================================
+            
+            push();
+            
+            // Aplicar temblor (efecto de poder)
+            translate(random(-temblor, temblor), random(-temblor, temblor));
+            
+            // 1. DIBUJAR SOMBRA DEL DRAGÓN (proyección infernal)
+            push();
+            for (let i = 0; i < N; i++) {
+                let seg = elems[i];
+                fill(0, 0, 0, 30);
+                noStroke();
+                ellipse(seg.x + 15, seg.y + 15, seg.tamaño * 1.2, seg.tamaño * 0.8);
+            }
+            pop();
+            
+            // 2. DIBUJAR ALAS (primero detrás del cuerpo)
+            push();
+            strokeWeight(4);
+            for (let ala of alas) {
+                let s0 = ala.segmentos[0];
+                let s1 = ala.segmentos[1];
+                let s2 = ala.segmentos[2];
+                let s3 = ala.segmentos[3];
+                let bordeX = ala.x + cos(s0.angulo - HALF_PI * ala.lado) * 65 * ala.abrir;
+                let bordeY = ala.y + sin(s0.angulo - HALF_PI * ala.lado) * 65 * ala.abrir;
+                
+                // Membrana amplia (tipo murciélago/dragón)
+                noStroke();
+                fill(55, 0, 0, 140);
+                beginShape();
+                curveVertex(ala.x, ala.y);
+                curveVertex(ala.x, ala.y);
+                curveVertex(s0.x, s0.y);
+                curveVertex(s1.x, s1.y);
+                curveVertex(s2.x, s2.y);
+                curveVertex(s3.x, s3.y);
+                curveVertex(bordeX, bordeY);
+                curveVertex(ala.x, ala.y);
+                curveVertex(ala.x, ala.y);
+                endShape(CLOSE);
+                
+                // Sombras de membrana
+                fill(20, 0, 0, 90);
+                triangle(ala.x, ala.y, s1.x, s1.y, bordeX, bordeY);
+                triangle(s1.x, s1.y, s3.x, s3.y, bordeX, bordeY);
+                
+                // "Dedos" óseos del ala
+                stroke(220, 70, 10, 220);
+                strokeWeight(4);
+                line(ala.x, ala.y, s0.x, s0.y);
+                line(s0.x, s0.y, s1.x, s1.y);
+                line(s1.x, s1.y, s2.x, s2.y);
+                line(s2.x, s2.y, s3.x, s3.y);
+                strokeWeight(2);
+                line(ala.x, ala.y, s1.x, s1.y);
+                line(ala.x, ala.y, s2.x, s2.y);
+                line(ala.x, ala.y, s3.x, s3.y);
+                
+                // Garra triple en la punta
+                push();
+                translate(s3.x, s3.y);
+                rotate(s3.angulo);
+                strokeWeight(5);
+                stroke(100, 20, 0);
+                line(0, 0, 18, -8);
+                line(0, 0, 20, 0);
+                line(0, 0, 18, 8);
+                pop();
+            }
+            pop();
+            
+            // 3. DIBUJAR CUERPO (segmentos)
+            for (let i = 0; i < N; i++) {
+                let seg = elems[i];
+                
+                push();
+                translate(seg.x, seg.y);
+                
+                // Brillo pulsante (efecto infernal)
+                let pulse = sin(frm * 0.1 + i) * 0.3 + 0.7;
+                
+                // Sombra interior (glow)
+                drawingContext.shadowBlur = 30;
+                drawingContext.shadowColor = `rgba(255, 50, 0, ${0.5 * pulse})`;
+                
+                // ====================================
+                // DIBUJAR SEGÚN EL TIPO
+                // ====================================
+                
+                if (seg.tipo === 'cabeza') {
+                    // CABEZA DE DRAGÓN D&D
+                    let cabezaAng = atan2(elems[0].y - elems[1].y, elems[0].x - elems[1].x);
+                    rotate(cabezaAng);
+                    
+                    // Cráneo y hocico
+                    stroke(200, 40, 0);
+                    strokeWeight(4);
+                    fill(20, 0, 0);
+                    ellipse(-6, -2, seg.tamaño * 0.9, seg.tamaño * 0.78);
+                    ellipse(25, 6, seg.tamaño * 0.55, seg.tamaño * 0.4);
+                    
+                    // Mandíbula inferior marcada
+                    fill(30, 5, 0);
+                    arc(22, 16, seg.tamaño * 0.6, seg.tamaño * 0.34, 0, PI, CHORD);
+                    
+                    // Fosas nasales
+                    noStroke();
+                    fill(0, 0, 0, 170);
+                    ellipse(38, 2, 7, 5);
+                    ellipse(38, 10, 7, 5);
+                    
+                    // Ojos (rojos brillantes)
+                    noStroke();
+                    fill(255, 0, 0, 200);
+                    ellipse(-10, -10, 13, 16);
+                    ellipse(8, -8, 11, 14);
+                    
+                    // Pupilas (negras, verticales)
+                    fill(0);
+                    ellipse(-10 + sin(frm*0.2)*1.5, -10, 4, 9);
+                    ellipse(8 + cos(frm*0.2)*1.5, -8, 3, 8);
+                    
+                    // Orejas/crestas laterales
+                    stroke(170, 40, 0);
+                    strokeWeight(3);
+                    fill(60, 10, 0, 180);
+                    triangle(-20, -20, -42, -40, -10, -34);
+                    triangle(2, -18, 24, -38, 12, -30);
+                    
+                    // Cuernos (retorcidos)
+                    stroke(150, 40, 0);
+                    strokeWeight(6);
+                    line(-22, -26, -45, -55);
+                    line(-10, -28, -30, -58);
+                    
+                    // Cuernos secundarios
+                    strokeWeight(4);
+                    line(0, -18, 18, -38);
+                    line(10, -14, 30, -28);
+                    
+                    // Dientes
+                    stroke(255, 200, 150);
+                    strokeWeight(2);
+                    for (let d = 0; d < 6; d++) {
+                        let x = 10 + d * 6;
+                        line(x, 13, x-2, 23);
+                    }
+                    
+                } else if (seg.tipo === 'espina') {
+                    // ESPINAS DORSALES
+                    push();
+                    rotate(seg.angulo + HALF_PI);
+                    
+                    stroke(200, 60, 0, 200 * pulse);
+                    strokeWeight(4);
+                    fill(100, 20, 0, 100);
+                    
+                    // Espina principal
+                    triangle(0, -seg.tamaño*0.7, -12, 0, 12, 0);
+                    
+                    // Detalles de hueso
+                    stroke(255, 100, 0, 100);
+                    line(-5, -seg.tamaño*0.3, 5, -seg.tamaño*0.3);
+                    pop();
+                    
+                } else if (seg.tipo === 'cola') {
+                    // COLA CON PUNTA DE FUEGO
+                    
+                    // Segmento de cola
+                    stroke(150, 30, 0);
+                    strokeWeight(4);
+                    fill(40, 5, 0);
+                    ellipse(0, 0, seg.tamaño, seg.tamaño * 0.8);
+                    
+                    // Llama en la punta
+                    if (i === N-1) {
+                        noStroke();
+                        for (let f = 0; f < 5; f++) {
+                            fill(255, 100 - f*20, 0, 150 - f*30);
+                            let flameX = cos(frm*0.2 + f) * 15;
+                            let flameY = -15 - f*4;
+                            ellipse(flameX, flameY, 20 - f*3, 25 - f*3);
+                        }
+                    }
+                    
+                } else {
+                    // SEGMENTO NORMAL (cuerpo)
+                    
+                    // Anillo exterior (brillante)
+                    noFill();
+                    strokeWeight(4);
+                    stroke(200, 80 - i*2, 0, 200 * pulse);
+                    ellipse(0, 0, seg.tamaño, seg.tamaño * 0.8);
+                    
+                    // Anillo interior (oscuro)
+                    strokeWeight(2);
+                    stroke(100, 20, 0, 150);
+                    ellipse(0, 0, seg.tamaño * 0.7, seg.tamaño * 0.6);
+                    
+                    // Centro (como vértebra)
+                    stroke(255, 50, 0, 100);
+                    point(0, 0);
+                }
+                
+                pop();
+            }
+            
+            // 4. EFECTOS DE PARTÍCULAS (FUEGO INFERNAL)
+            push();
+            noStroke();
+            for (let i = 0; i < 30; i++) {
+                let seg = elems[floor(random(N))];
+                let x = seg.x + random(-40, 40);
+                let y = seg.y + random(-30, 30);
+                
+                // Partículas de fuego
+                fill(255, random(100, 200), 0, random(50, 150));
+                ellipse(x, y, random(3, 12), random(3, 12));
+                
+                // Humo negro
+                fill(0, 0, 0, random(10, 40));
+                ellipse(x + random(-10, 10), y - 20, random(20, 40), random(15, 30));
+            }
+            pop();
+            
+            // 5. TÍTULO ÉPICO (opcional)
+            push();
+            fill(100, 0, 0, 30);
+            noStroke();
+            textSize(60);
+            textAlign(CENTER);
+            text("𐤃𐤓𐤂𐤅𐤍", width/2, 100);
+            pop();
+            
+            pop(); // Fin del temblor
+            
+            frm++;
+        }
+
+        function windowResized() {
+            resizeCanvas(windowWidth, windowHeight);
+        }
+    </script>
+</body>
+</html>
