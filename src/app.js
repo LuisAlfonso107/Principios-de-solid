@@ -56,4 +56,5 @@ document.querySelectorAll('button[data-tipo]').forEach(btn => {
 });
 
 // Inicializar
+storage.limpiar();
 cargarFigurasGuardadas();
